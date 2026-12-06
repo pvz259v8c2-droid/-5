@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Настільна гра «Клітинна фабрика» — Обмін речовин</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bio: {
+                            dark: '#0d1117',
+                            card: '#161b22',
+                            border: '#30363d',
+                            green: '#2ea043',
+                            cyan: '#38bdf8',
+                            purple: '#a855f7',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for Victory -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f0f6fc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+        /* Bio glow effects */
+        .glow-green { box-shadow: 0 0 15px rgba(46, 160, 67, 0.4); }
+        .glow-cyan { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+        .glow-purple { box-shadow: 0 0 15px rgba(168, 85, 247, 0.4); }
+        .glow-amber { box-shadow: 0 0 15px rgba(245, 158, 11, 0.4); }
+
+        .pulse-subtle {
+            animation: pulseSubtle 3s infinite ease-in-out;
+        }
+        @keyframes pulseSubtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.85; }
+        }
+
+        .dice-spin {
+            animation: spinDice 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes spinDice {
+            0% { transform: rotate(0deg) scale(0.5); }
+            50% { transform: rotate(180deg) scale(1.2); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-purple-500 selection:text-white">
+
+    <!-- Header / Navigation -->
+    <header class="bg-bio-card border-b border-bio-border py-3 px-4 sm:px-8 sticky top-0 z-30 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-500 flex items-center justify-center text-white text-xl font-black shadow-lg shadow-emerald-900/30">
+                    <i class="fa-solid to-dna fa-dna"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 via-cyan-400 to-purple-400">
+                        КЛІТИННА ФАБРИКА
+                    </h1>
+                    <p class="text-xs text-gray-400 font-medium">Настільна гра • Обмін речовин та енергії</p>
+                </div>
+            </div>
+
+            <!-- Quick Action Controls -->
+            <div class="flex items-center gap-3">
+                <button id="btn-rules" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-semibold text-gray-300 transition flex items-center gap-1.5 border border-gray-700">
+                    <i class="fa-solid fa-book-open text-cyan-400"></i> Правила та Довідник
+                </button>
+                <button id="btn-sound" class="w-8 h-8 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition flex items-center justify-center border border-gray-700">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-xs"></i>
+                </button>
+                <button id="btn-restart" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 text-xs font-semibold transition border border-rose-800 flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> Перезапуск
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl w-full mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6 flex-grow">
+        
+        <!-- Left Column: Player Stats, Actions & Synthesizer -->
+        <div class="lg:col-span-1 flex flex-col gap-5">
+            
+            <!-- Dashboard / Resource Bar -->
+            <div class="bg-bio-card rounded-2xl p-5 border border-bio-border shadow-xl relative overflow-hidden">
+                <div class="absolute -top-10 -right-10 w-28 h-28 bg-emerald-500/10 rounded-full blur-xl pointer-events-none"></div>
+                
+                <h2 class="text-xs uppercase tracking-wider font-bold text-gray-400 mb-4 flex items-center justify-between">
+                    <span>Стан Клітини</span>
+                    <span id="turn-counter" class="text-emerald-400 font-mono text-sm bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">Хід 1</span>
+                </h2>
+
+                <!-- Resources Grid -->
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <!-- ATP -->
+                    <div class="bg-gray-900/80 p-3 rounded-xl border border-amber-500/30 flex flex-col justify-between relative group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-amber-300">АТФ (ATP)</span>
+                            <i class="fa-solid fa-bolt text-amber-400 text-sm"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between">
+                            <span id="res-atp" class="text-2xl font-black text-amber-400 font-mono">15</span>
+                            <span class="text-[10px] text-gray-500">молекул</span>
+                        </div>
+                        <div class="text-[10px] text-gray-400 mt-1">Мета: ≥ 50</div>
+                    </div>
+
+                    <!-- Proteins -->
+                    <div class="bg-gray-900/80 p-3 rounded-xl border border-purple-500/30 flex flex-col justify-between relative">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-purple-300">Білки</span>
+                            <i class="fa-solid fa-cubes text-purple-400 text-sm"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between">
+                            <span id="res-proteins" class="text-2xl font-black text-purple-400 font-mono">0</span>
+                            <span class="text-[10px] text-gray-500">синтезовано</span>
+                        </div>
+                        <div class="text-[10px] text-gray-400 mt-1">Мета: ≥ 3</div>
+                    </div>
+
+                    <!-- Glucose -->
+                    <div class="bg-gray-900/80 p-3 rounded-xl border border-emerald-500/30 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-emerald-300">Глюкоза</span>
+                            <i class="fa-solid fa-cubes-stacked text-emerald-400 text-sm"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between">
+                            <span id="res-glucose" class="text-2xl font-black text-emerald-400 font-mono">3</span>
+                            <span class="text-[10px] text-gray-500">молекул</span>
+                        </div>
+                    </div>
+
+                    <!-- Amino Acids -->
+                    <div class="bg-gray-900/80 p-3 rounded-xl border border-cyan-500/30 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-cyan-300">Амінокислоти</span>
+                            <i class="fa-solid fa-link text-cyan-400 text-sm"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between">
+                            <span id="res-amino" class="text-2xl font-black text-cyan-400 font-mono">2</span>
+                            <span class="text-[10px] text-gray-500">молекул</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Oxygen Status -->
+                <div class="bg-gray-900/80 p-2.5 rounded-xl border border-blue-500/30 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-wind text-blue-400"></i>
+                        <span class="text-xs font-medium text-gray-300">Рівень Кисню ($O_2$)</span>
+                    </div>
+                    <span id="res-o2" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-950 text-blue-300 border border-blue-800">
+                        В нормі (100%)
+                    </span>
+                </div>
+            </div>
+
+            <!-- Action Controls (Dice & Metabolic Reactions) -->
+            <div class="bg-bio-card rounded-2xl p-5 border border-bio-border shadow-xl flex flex-col gap-4">
+                <h2 class="text-xs uppercase tracking-wider font-bold text-gray-400">Метаболічні Дії</h2>
+
+                <!-- Roll Dice Button -->
+                <button id="btn-roll" class="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-900/40 transition transform active:scale-95 flex items-center justify-center gap-3">
+                    <div id="dice-icon" class="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-dice"></i>
+                    </div>
+                    <span class="text-base tracking-wide">Кинути Кубик</span>
+                </button>
+
+                <hr class="border-bio-border">
+
+                <!-- Metabolism Reactions (Manual Actions) -->
+                <div class="flex flex-col gap-2.5">
+                    <span class="text-[11px] font-semibold text-gray-400 uppercase">Біосинтез & Енергетичний Обмін</span>
+                    
+                    <!-- Synthesize Protein -->
+                    <button id="btn-synth-protein" class="w-full p-2.5 bg-gray-900 hover:bg-purple-950/50 border border-purple-800/60 hover:border-purple-500 rounded-xl text-left transition flex items-center justify-between group">
+                        <div>
+                            <div class="text-xs font-bold text-purple-300 group-hover:text-purple-200">Синтез Білка (Анаболізм)</div>
+                            <div class="text-[10px] text-gray-400">Витрата: 4 Амінокислоти + 5 АТФ</div>
+                        </div>
+                        <i class="fa-solid fa-dna text-purple-400 text-base group-hover:scale-110 transition"></i>
+                    </button>
+
+                    <!-- Glycolysis / Cellular Respiration -->
+                    <button id="btn-glycolysis" class="w-full p-2.5 bg-gray-900 hover:bg-amber-950/50 border border-amber-800/60 hover:border-amber-500 rounded-xl text-left transition flex items-center justify-between group">
+                        <div>
+                            <div class="text-xs font-bold text-amber-300 group-hover:text-amber-200">Кисневий Етап (Катаболізм)</div>
+                            <div class="text-[10px] text-gray-400">Перетворення: 1 Глюкоза $\rightarrow$ +12 АТФ</div>
+                        </div>
+                        <i class="fa-solid fa-fire text-amber-400 text-base group-hover:scale-110 transition"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Win Criteria Reminder -->
+            <div class="bg-gradient-to-br from-purple-950/40 to-emerald-950/40 p-4 rounded-2xl border border-purple-800/30 text-xs text-gray-300">
+                <div class="font-bold text-purple-300 mb-1 flex items-center gap-1.5">
+                    <i class="fa-solid fa-trophy text-amber-400"></i> Умова Перемоги:
+                </div>
+                <ul class="list-disc list-inside space-y-1 text-[11px] text-gray-400">
+                    <li>Накопичити <strong class="text-amber-300">50 АТФ</strong></li>
+                    <li>Синтезувати <strong class="text-purple-300">3 Білки</strong></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Middle & Right Columns: Game Board & Logs -->
+        <div class="lg:col-span-3 flex flex-col gap-6">
+            
+            <!-- Game Board Track -->
+            <div class="bg-bio-card rounded-2xl p-5 border border-bio-border shadow-xl flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-sm font-extrabold tracking-wide uppercase text-gray-300 flex items-center gap-2">
+                        <i class="fa-solid fa-map text-emerald-400"></i> Інтерактивна Карта Метаболічного Шляху
+                    </h2>
+                    <span id="player-position-text" class="text-xs font-mono bg-gray-800 px-3 py-1 rounded-full text-cyan-400 border border-gray-700">
+                        Позиція: Клітинна Мембрана (0/20)
+                    </span>
+                </div>
+
+                <!-- Board Tiles Grid (20 cells) -->
+                <div id="board-grid" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-5 gap-3.5 my-2">
+                    <!-- Dynamic rendering via JavaScript -->
+                </div>
+
+                <!-- Bottom Bar inside Board -->
+                <div class="mt-4 pt-3 border-t border-bio-border flex flex-wrap items-center justify-between text-xs text-gray-400 gap-2">
+                    <div class="flex items-center gap-4 flex-wrap">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Вуглеводи</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-cyan-600 inline-block"></span> Білки</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-purple-600 inline-block"></span> Ферменти</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span> Енергія</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span> Подія / Ризик</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Log & Metabolic History -->
+            <div class="bg-bio-card rounded-2xl p-5 border border-bio-border shadow-xl flex flex-col h-64">
+                <h2 class="text-xs uppercase tracking-wider font-bold text-gray-400 mb-3 flex items-center justify-between">
+                    <span>Журнал Метаболічних Реакцій (Game Log)</span>
+                    <i class="fa-solid fa-receipt text-gray-500"></i>
+                </h2>
+                <div id="game-log" class="flex-grow overflow-y-auto space-y-2 pr-2 font-mono text-xs">
+                    <div class="text-gray-500 italic">Гра розпочалася. Натисніть «Кинути Кубик», щоб почати обмін речовин!</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-bio-card border-t border-bio-border py-3 px-6 text-center text-xs text-gray-500">
+        Проєкт 5 з Біології «Клітинна фабрика» • За термінологією підручника В. І. Соболя • 10-11 клас
+    </footer>
+
+    <!-- MODAL: Card Question / Event Popup -->
+    <div id="modal-card" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-bio-card border border-bio-border rounded-2xl max-w-xl w-full p-6 shadow-2xl relative transform transition-all">
+            
+            <!-- Category Badge -->
+            <div class="flex justify-between items-center mb-4">
+                <span id="modal-category" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-950 text-emerald-400 border border-emerald-800">
+                    Категорія: Вуглеводи
+                </span>
+                <span id="modal-type" class="text-xs font-semibold text-gray-400">Запитання #12</span>
+            </div>
+
+            <!-- Question Title / Prompt -->
+            <h3 id="modal-title" class="text-lg font-bold text-gray-100 mb-3 leading-snug">
+                Що відбувається з крохмалем під час травлення в травному тракті людина?
+            </h3>
+
+            <!-- Optional Card Illustration / Graphic -->
+            <div id="modal-description" class="text-sm text-gray-300 mb-4 bg-gray-900/60 p-3 rounded-xl border border-gray-800 hidden">
+                <!-- Additional info or event description -->
+            </div>
+
+            <!-- Options Container (for questions) -->
+            <div id="modal-options" class="space-y-2.5 mb-5">
+                <!-- Dynamic choices -->
+            </div>
+
+            <!-- Feedback / Explanation Box (Shows after answering) -->
+            <div id="modal-explanation" class="hidden p-4 rounded-xl text-xs leading-relaxed mb-5 border">
+                <!-- Explanation text -->
+            </div>
+
+            <!-- Action Button -->
+            <div class="flex justify-end">
+                <button id="btn-modal-action" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg transition">
+                    Підтвердити
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Rules & Biology Glossary -->
+    <div id="modal-rules" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-bio-card border border-bio-border rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-5 border-b border-bio-border flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-100 flex items-center gap-2">
+                    <i class="fa-solid fa-book-bookmark text-cyan-400"></i> Правила Гри та Словник Термінів (Соболь)
+                </h3>
+                <button id="btn-close-rules" class="text-gray-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto space-y-4 text-xs text-gray-300 leading-relaxed">
+                <div>
+                    <h4 class="font-bold text-emerald-400 text-sm mb-1">Мета гри</h4>
+                    <p>Клітина має синтезувати <strong>3 молекули білка</strong> та накопичити <strong>50 молекул АТФ</strong> для підтримки життєдіяльності та перемоги.</p>
+                </div>
+
+                <hr class="border-bio-border">
+
+                <div>
+                    <h4 class="font-bold text-cyan-400 text-sm mb-2">Основні поняття (за підручником Соболя)</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-amber-400 block mb-0.5">Обмін речовин (Метаболізм)</strong>
+                            Сукупність хімічних реакцій розпаду (катаболізм) та синтезу (анаболізм) речовин у клітині.
+                        </div>
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-emerald-400 block mb-0.5">Катаболізм (Дисиміляція)</strong>
+                            Реакції розщеплення складних органічних сполук до простих із виділенням енергії АТФ.
+                        </div>
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-purple-400 block mb-0.5">Анаболізм (Асиміляція)</strong>
+                            Реакції біосинтезу складних речовин (білків, нуклеїнових кислот) із витратою енергії АТФ.
+                        </div>
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-cyan-400 block mb-0.5">Фермент</strong>
+                            Біологічний каталізатор білкової природи, що прискорює реакції у клітині.
+                        </div>
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-amber-300 block mb-0.5">Гліколіз</strong>
+                            Безкисневий етап розщеплення глюкози у цитоплазмі з утворенням 2 АТФ та пірувату.
+                        </div>
+                        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-800">
+                            <strong class="text-blue-400 block mb-0.5">Кисневий етап</strong>
+                            Повне окиснення органічних речовин у мітохондріях із виділенням великої кількості АТФ ($O_2$).
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-4 border-t border-bio-border flex justify-end">
+                <button id="btn-close-rules-bottom" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold rounded-xl text-xs">Зрозуміло</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Game Victory -->
+    <div id="modal-victory" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-bio-card border border-amber-500/50 rounded-2xl max-w-lg w-full p-8 shadow-2xl text-center relative overflow-hidden">
+            <div class="w-20 h-20 bg-amber-500/20 text-amber-400 rounded-full flex items-center justify-center mx-auto text-4xl mb-4 border border-amber-500/40 glow-amber">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+            <h2 class="text-2xl font-black text-white mb-2">ПЕРЕМОГА КЛІТИНИ!</h2>
+            <p class="text-sm text-gray-300 mb-6">
+                Ви успішно збалансували катаболізм та анаболізм, накопичили достатньо АТФ та синтезували життєво необхідні білки!
+            </p>
+
+            <div class="bg-gray-900/80 p-4 rounded-xl border border-gray-800 mb-6 text-left text-xs space-y-2">
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Пройдено ходів:</span>
+                    <span id="victory-turns" class="font-bold text-white">14</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Накопичено АТФ:</span>
+                    <span id="victory-atp" class="font-bold text-amber-400">52</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Синтезовано білків:</span>
+                    <span id="victory-proteins" class="font-bold text-purple-400">3</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Правильних відповідей:</span>
+                    <span id="victory-accuracy" class="font-bold text-emerald-400">85%</span>
+                </div>
+            </div>
+
+            <button id="btn-victory-restart" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold rounded-xl shadow-lg transition">
+                Зіграти Знову
+            </button>
+        </div>
+    </div>
+
+    <!-- AUDIO SYNTHESIZER (Web Audio API) -->
+    <script>
+        // Simple Web Audio API Sound Generator for games (no external MP3 assets needed)
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playTone(freq, type, duration) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e){}
+            }
+            roll() { this.playTone(400, 'square', 0.1); }
+            success() {
+                this.playTone(523.25, 'sine', 0.15); // C5
+                setTimeout(() => this.playTone(659.25, 'sine', 0.25), 100); // E5
+            }
+            fail() {
+                this.playTone(200, 'sawtooth', 0.2);
+                setTimeout(() => this.playTone(150, 'sawtooth', 0.3), 150);
+            }
+            win() {
+                const notes = [440, 554, 659, 880];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.3), i * 120);
+                });
+            }
+        }
+        const sfx = new SoundFX();
+    </script>
+
+    <!-- MAIN GAME LOGIC -->
+    <script>
+        // -------------------------------------------------------------
+        // GAME STATE & DATA
+        // -------------------------------------------------------------
+        const gameState = {
+            atp: 15,
+            glucose: 3,
+            aminoAcids: 2,
+            proteins: 0,
+            oxygen: true, // true = 100%, false = hypoxial hypoxia
+            position: 0,
+            turns: 1,
+            correctAnswers: 0,
+            totalAnswered: 0,
+            isLocked: false
+        };
+
+        // 20 Board Cells Definition
+        const boardCells = [
+            { id: 0, title: "Плазматична мембрана", category: "start", icon: "fa-door-open", bg: "border-gray-600 bg-gray-900/50" },
+            { id: 1, title: "Травний тракт: Крохмаль", category: "carbs", icon: "fa-wheat-awn", bg: "border-emerald-600 bg-emerald-950/30" },
+            { id: 2, title: "Розщеплення білків", category: "proteins", icon: "fa-drumstick-bite", bg: "border-cyan-600 bg-cyan-950/30" },
+            { id: 3, title: "Робота ферментів", category: "enzymes", icon: "fa-flask", bg: "border-purple-600 bg-purple-950/30" },
+            { id: 4, title: "Безкисневий Гліколіз", category: "energy", icon: "fa-bolt", bg: "border-amber-600 bg-amber-950/30" },
+            { id: 5, title: "Подія: Нестача $O_2$", category: "event", icon: "fa-triangle-exclamation", bg: "border-rose-600 bg-rose-950/30" },
+            { id: 6, title: "Моносахариди клітини", category: "carbs", icon: "fa-cubes", bg: "border-emerald-600 bg-emerald-950/30" },
+            { id: 7, title: "Пептидні зв’язки", category: "proteins", icon: "fa-link", bg: "border-cyan-600 bg-cyan-950/30" },
+            { id: 8, title: "Активний центр ферменту", category: "enzymes", icon: "fa-key", bg: "border-purple-600 bg-purple-950/30" },
+            { id: 9, title: "Подія: Денатурація", category: "event", icon: "fa-temperature-arrow-up", bg: "border-rose-600 bg-rose-950/30" },
+            { id: 10, title: "Запас Глікогену", category: "carbs", icon: "fa-boxes-stacked", bg: "border-emerald-600 bg-emerald-950/30" },
+            { id: 11, title: "Мітохондрії (Кисневий етап)", category: "energy", icon: "fa-fire-flame-curved", bg: "border-amber-600 bg-amber-950/30" },
+            { id: 12, title: "Рибосоми (Трансляція)", category: "proteins", icon: "fa-dna", bg: "border-cyan-600 bg-cyan-950/30" },
+            { id: 13, title: "Подія: Тренування", category: "event", icon: "fa-person-running", bg: "border-rose-600 bg-rose-950/30" },
+            { id: 14, title: "Катаболізм і АТФ", category: "energy", icon: "fa-battery-charging", bg: "border-amber-600 bg-amber-950/30" },
+            { id: 15, title: "Субстратна специфічність", category: "enzymes", icon: "fa-puzzle-piece", bg: "border-purple-600 bg-purple-950/30" },
+            { id: 16, title: "Подія: Мутація ферменту", category: "event", icon: "fa-bug", bg: "border-rose-600 bg-rose-950/30" },
+            { id: 17, title: "Структури білків", category: "proteins", icon: "fa-layer-group", bg: "border-cyan-600 bg-cyan-950/30" },
+            { id: 18, title: "Анаболічний синтез", category: "carbs", icon: "fa-seedling", bg: "border-emerald-600 bg-emerald-950/30" },
+            { id: 19, title: "Фінал Метаболізму", category: "energy", icon: "fa-crown", bg: "border-amber-500 bg-amber-950/40" }
+        ];
+
+        // 30+ Questions and Events Deck (Based on Sobol's Biology Curriculum)
+        const questionsDeck = [
+            // CATEGORY: VUGLEVODY (CARBS)
+            {
+                category: "carbs",
+                title: "До яких вуглеводів належить глюкоза?",
+                options: [
+                    { text: "Моносахариди", correct: true },
+                    { text: "Дисахариди", correct: false },
+                    { text: "Полісахариди", correct: false },
+                    { text: "Лише до ліпідів", correct: false }
+                ],
+                explanation: "Глюкоза є моносахаридом (простим вуглеводом), який є основним джерелом energy для клітин.",
+                reward: { glucose: 2, atp: 2 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "carbs",
+                title: "Який полісахарид виконує запасаючу функцію у клітинах тварин і людини?",
+                options: [
+                    { text: "Крохмаль", correct: false },
+                    { text: "Глікоген", correct: true },
+                    { text: "Целюлоза", correct: false },
+                    { text: "Хітин", correct: false }
+                ],
+                explanation: "Глікоген — це запасний полісахарид тварин і людини, який відкладається в печінці та м'язах.",
+                reward: { glucose: 3 },
+                penalty: { glucose: -1 }
+            },
+            {
+                category: "carbs",
+                title: "Яку біологічну роль відіграє клітковина (целюлоза) у харчуванні?",
+                options: [
+                    { text: "Швидко розщеплюється до АТФ у шлунку", correct: false },
+                    { text: "Стимулює перистальтику кишечника і є неперетравлюваним волокном", correct: true },
+                    { text: "Є основним джерелом незамінних амінокислот", correct: false },
+                    { text: "Перетворюється на білки в цитоплазмі", correct: false }
+                ],
+                explanation: "Клітковина (целюлоза) не розщеплюється ферментами людини, але необхідна для травлення та перистальтики.",
+                reward: { glucose: 1, atp: 3 },
+                penalty: { atp: -1 }
+            },
+            {
+                category: "carbs",
+                title: "Крохмаль розщеплюється у травній системі до моносахариду:",
+                options: [
+                    { text: "Глюкози", correct: true },
+                    { text: "Фруктози", correct: false },
+                    { text: "Амінокислот", correct: false },
+                    { text: "Гліцеролу", correct: false }
+                ],
+                explanation: "Крохмаль — це полісахарид, який під дією амілази розщеплюється до глюкози.",
+                reward: { glucose: 2 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "carbs",
+                title: "Під час гліколізу одна молекула глюкози розщеплюється без кисню з утворенням:",
+                options: [
+                    { text: "2 молекул АТФ та пірувату", correct: true },
+                    { text: "36 молекул АТФ та $CO_2$", correct: false },
+                    { text: "Амінокислот та води", correct: false },
+                    { text: "Білка та біотин", correct: false }
+                ],
+                explanation: "Безкисневий етап (гліколіз) дає чистий вихід у 2 молекули АТФ на 1 глюкозу.",
+                reward: { atp: 4, glucose: 1 },
+                penalty: { atp: -2 }
+            },
+
+            // CATEGORY: PROTEINS
+            {
+                category: "proteins",
+                title: "Який хімічний зв'язок з'єднує амінокислоти у первинній структурі білка?",
+                options: [
+                    { text: "Пептидний зв'язок", correct: true },
+                    { text: "Водневий зв'язок", correct: false },
+                    { text: "Дисульфідний місток", correct: false },
+                    { text: "Іонний зв'язок", correct: false }
+                ],
+                explanation: "Первинна структура білка утворюється ковалентними пептидними зв'язками між амінокислотами.",
+                reward: { aminoAcids: 3 },
+                penalty: { aminoAcids: -1 }
+            },
+            {
+                category: "proteins",
+                title: "Що таке денатурація білка?",
+                options: [
+                    { text: "Процес відновлення тривимірної структури білка", correct: false },
+                    { text: "Порушення природної структури білка під дією температури чи хімікатів", correct: true },
+                    { text: "Синтез нової молекули ДНК на матриці РНК", correct: false },
+                    { text: "Утворення пептидного зв'язку", correct: false }
+                ],
+                explanation: "Денатурація — це втрата білком своєї конформації (вторинної, третинної, четвертинної структури).",
+                reward: { aminoAcids: 2, atp: 2 },
+                penalty: { proteins: -1 }
+            },
+            {
+                category: "proteins",
+                title: "Незамінні амінокислоти — це амінокислоти, які:",
+                options: [
+                    { text: "Не синтезуються в організмі людини і мають надходити з їжею", correct: true },
+                    { text: "Синтезуються у клітинах із глюкози", correct: false },
+                    { text: "Входять лише до складу нуклеїнових кислот", correct: false },
+                    { text: "Не потрібні для біосинтезу білка", correct: false }
+                ],
+                explanation: "Незамінні амінокислоти людина може отримати тільки з повноцінними білками їжі.",
+                reward: { aminoAcids: 3 },
+                penalty: { aminoAcids: -2 }
+            },
+            {
+                category: "proteins",
+                title: "Скільки рівнів організації структури мають складні білки (наприклад, Гемоглобін)?",
+                options: [
+                    { text: "4 рівні (первинна, вторинна, третинна, четвертинна)", correct: true },
+                    { text: "Лише 1 (первинна)", correct: false },
+                    { text: "2 рівні", correct: false },
+                    { text: "Не обмежено", correct: false }
+                ],
+                explanation: "Гемоглобін містить 4 субодиниці, що утворюють четвертинну структуру.",
+                reward: { aminoAcids: 2, atp: 3 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "proteins",
+                title: "Яку функцію виконує білок колаген?",
+                options: [
+                    { text: "Будівельну (структурну) у сполучній тканині", correct: true },
+                    { text: "Транспорт кисню в крові", correct: false },
+                    { text: "Каталітичну у розщепленні жирів", correct: false },
+                    { text: "Захист від вірусів (антитіло)", correct: false }
+                ],
+                explanation: "Колаген — це міцний структурний білок шкіри, сухожиль та кісток.",
+                reward: { aminoAcids: 2 },
+                penalty: { atp: -1 }
+            },
+
+            // CATEGORY: ENZYMES
+            {
+                category: "enzymes",
+                title: "Яка головна біологічна роль ферментів?",
+                options: [
+                    { text: "Прискорення (каталіз) біохімічних реакцій", correct: true },
+                    { text: "Сохранение генетической информации", correct: false },
+                    { text: "Транспорт іонів натрію", correct: false },
+                    { text: "Створення механічного каркасу клітини", correct: false }
+                ],
+                explanation: "Ферменти — це біологічні каталізатори, що прискорюють реакції у мільйони разів.",
+                reward: { atp: 5 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "enzymes",
+                title: "Ділянка ферменту, яка безпосередньо зв'язується із субстратом, називається:",
+                options: [
+                    { text: "Активний центр", correct: true },
+                    { text: "Пептидний хвіст", correct: false },
+                    { text: "Нуклеотидна послідовність", correct: false },
+                    { text: "Глікогеновий вузол", correct: false }
+                ],
+                explanation: "Активний центр ферменту має точну геометричну відповідність субстрату («ключ до замка»).",
+                reward: { atp: 3, glucose: 1 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "enzymes",
+                title: "Що означає субстратна специфічність ферменту?",
+                options: [
+                    { text: "Кожен фермент каталізує лише певну реакцію або працює з конкретним субстратом", correct: true },
+                    { text: "Фермент може розщеплювати будь-які речовини", correct: false },
+                    { text: "Фермент працює лише за наявності кисню", correct: false },
+                    { text: "Ферменти руйнуються після кожної реакції", correct: false }
+                ],
+                explanation: "Специфічність гарантує, що фермент лактаза розщеплює лише лактозу, а амілаза — крохмаль.",
+                reward: { atp: 4 },
+                penalty: { atp: -3 }
+            },
+            {
+                category: "enzymes",
+                title: "Як зміна температури вище 45°C впливає на більшість ферментів людини?",
+                options: [
+                    { text: "Прискорює їхню роботу вдвічі", correct: false },
+                    { text: "Викликає денатурацію та втрату активності", correct: true },
+                    { text: "Не впливає на ферменти", correct: false },
+                    { text: "Перетворює ферменти на глюкозу", correct: false }
+                ],
+                explanation: "Оскільки ферменти є білками, висока температура руйнує їхню третинну структуру.",
+                reward: { atp: 3, aminoAcids: 1 },
+                penalty: { atp: -2 }
+            },
+
+            // CATEGORY: ENERGY & METABOLISM
+            {
+                category: "energy",
+                title: "Який етап енергетичного обміну дає найбільшу кількість молекул АТФ (36 АТФ)?",
+                options: [
+                    { text: "Кисневий (аеробний) етап у мітохондріях", correct: true },
+                    { text: "Безкисневий гліколіз у цитоплазмі", correct: false },
+                    { text: "Підготовчий етап у травному тракті", correct: false },
+                    { text: "Синтез білка на рибосомах", correct: false }
+                ],
+                explanation: "Кисневе розщеплення у мітохондріях дає до 36 молекул АТФ на 1 молекулу глюкози.",
+                reward: { atp: 8 },
+                penalty: { atp: -3 }
+            },
+            {
+                category: "energy",
+                title: "Яка молекула є універсальним «акумулятором енергії» у всіх клітинах?",
+                options: [
+                    { text: "АТФ (Аденозинтрифосфатна кислота)", correct: true },
+                    { text: "ДНК", correct: false },
+                    { text: "Гемоглобін", correct: false },
+                    { text: "Холестерин", correct: false }
+                ],
+                explanation: "АТФ акумулює енергію у макроергічних зв’язках фосфатних груп.",
+                reward: { atp: 5 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "energy",
+                title: "Катаболізм (дисиміляція) — це сукупність реакцій:",
+                options: [
+                    { text: "Розщеплення складних речовин з виділенням енергії", correct: true },
+                    { text: "Синтезу складних речовин із витратою енергії", correct: false },
+                    { text: "Копіювання молекул ДНК", correct: false },
+                    { text: "Поглинання світла хлорофілом", correct: false }
+                ],
+                explanation: "Катаболізм забезпечує клітину енергією за рахунок окиснення та розпаду речовин.",
+                reward: { atp: 4, glucose: 1 },
+                penalty: { atp: -2 }
+            },
+            {
+                category: "energy",
+                title: "Анаболізм (асиміляція) — це процес:",
+                options: [
+                    { text: "Синтезу органічних сполук, що супроводжується поглинанням енергії АТФ", correct: true },
+                    { text: "Розпаду білків до амінокислот", correct: false },
+                    { text: "Виведення води з клітини", correct: false },
+                    { text: "Утворення вуглекислого газу", correct: false }
+                ],
+                explanation: "Анаболізм утворює структури клітини (білки, жири, вуглеводи), витрачаючи АТФ.",
+                reward: { aminoAcids: 2, glucose: 2 },
+                penalty: { atp: -2 }
+            },
+
+            // EVENTS CARDS
+            {
+                category: "event",
+                isEvent: true,
+                title: "ПОДІЯ: Гіпоксія (Нестача Кисню)",
+                description: "У клітині знизився рівень $O_2$. Кисневий етап у мітохондріях тимчасово блокується! Працює лише гліколіз.",
+                effect: (state) => {
+                    state.oxygen = false;
+                    state.atp = Math.max(0, state.atp - 4);
+                },
+                logMessage: "⚠️ Подія Гіпоксія: Рівень кисню впав! Втрачено 4 АТФ."
+            },
+            {
+                category: "event",
+                isEvent: true,
+                title: "ПОДІЯ: Температурна Денатурація",
+                description: "Підвищення температури тіла до 39°C викликало часткову денатурацію білкових структур.",
+                effect: (state) => {
+                    if (state.proteins > 0) state.proteins -= 1;
+                    else state.aminoAcids = Math.max(0, state.aminoAcids - 2);
+                },
+                logMessage: "🔥 Подія Денатурація: Втрачено 1 синтезований білок або 2 амінокислоти!"
+            },
+            {
+                category: "event",
+                isEvent: true,
+                title: "ПОДІЯ: Мутація ферменту",
+                description: "Точкова мутація знизила ефективність активного центру амілази. Витрачено АТФ на репарацію.",
+                effect: (state) => {
+                    state.atp = Math.max(0, state.atp - 5);
+                },
+                logMessage: "🧬 Подія Мутація: Витрачено 5 АТФ на виправлення помилок ферменту."
+            },
+            {
+                category: "event",
+                isEvent: true,
+                title: "ПОДІЯ: Інтенсивне Тренування",
+                description: "М'язова клітина активно поглинає глюкозу та кисень. Відновлено постачання $O_2$!",
+                effect: (state) => {
+                    state.oxygen = true;
+                    state.glucose += 3;
+                    state.atp += 5;
+                },
+                logMessage: "🏃 Подія Тренування: Постачання кисню відновлено! +3 Глюкози, +5 АТФ."
+            },
+            {
+                category: "event",
+                isEvent: true,
+                title: "ПОДІЯ: Голодування клітини",
+                description: "Зовнішні поживні речовини не надходять. Клітина розщеплює власні запаси глікогену.",
+                effect: (state) => {
+                    state.glucose += 2;
+                    state.atp = Math.max(0, state.atp - 3);
+                },
+                logMessage: "🍽️ Подія Голодування: Розщеплено глікоген (+2 Глюкози, -3 АТФ)."
+            }
+        ];
+
+        // -------------------------------------------------------------
+        // DOM ELEMENTS & INITIALIZATION
+        // -------------------------------------------------------------
+        const dom = {
+            atp: document.getElementById('res-atp'),
+            glucose: document.getElementById('res-glucose'),
+            amino: document.getElementById('res-amino'),
+            proteins: document.getElementById('res-proteins'),
+            o2: document.getElementById('res-o2'),
+            turns: document.getElementById('turn-counter'),
+            boardGrid: document.getElementById('board-grid'),
+            gameLog: document.getElementById('game-log'),
+            posText: document.getElementById('player-position-text'),
+            
+            // Buttons
+            btnRoll: document.getElementById('btn-roll'),
+            btnSynthProtein: document.getElementById('btn-synth-protein'),
+            btnGlycolysis: document.getElementById('btn-glycolysis'),
+            btnRules: document.getElementById('btn-rules'),
+            btnCloseRules: document.getElementById('btn-close-rules'),
+            btnCloseRulesBottom: document.getElementById('btn-close-rules-bottom'),
+            btnRestart: document.getElementById('btn-restart'),
+            btnVictoryRestart: document.getElementById('btn-victory-restart'),
+            btnSound: document.getElementById('btn-sound'),
+            soundIcon: document.getElementById('sound-icon'),
+            diceIcon: document.getElementById('dice-icon'),
+
+            // Modals
+            modalCard: document.getElementById('modal-card'),
+            modalRules: document.getElementById('modal-rules'),
+            modalVictory: document.getElementById('modal-victory'),
+            modalCategory: document.getElementById('modal-category'),
+            modalType: document.getElementById('modal-type'),
+            modalTitle: document.getElementById('modal-title'),
+            modalDesc: document.getElementById('modal-description'),
+            modalOptions: document.getElementById('modal-options'),
+            modalExplanation: document.getElementById('modal-explanation'),
+            btnModalAction: document.getElementById('btn-modal-action')
+        };
+
+        // Render Board
+        function initBoard() {
+            dom.boardGrid.innerHTML = '';
+            boardCells.forEach((cell, index) => {
+                const cellEl = document.createElement('div');
+                cellEl.id = `cell-${index}`;
+                cellEl.className = `relative p-3 rounded-xl border ${cell.bg} flex flex-col justify-between h-24 transition-all duration-300 shadow-md hover:scale-[1.02] cursor-pointer`;
+                
+                cellEl.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <span class="text-[10px] font-mono text-gray-400 font-bold">#${index}</span>
+                        <i class="fa-solid ${cell.icon} text-xs text-gray-400"></i>
+                    </div>
+                    <div class="text-[11px] font-bold text-gray-200 leading-tight">
+                        ${cell.title}
+                    </div>
+                    <!-- Player Pawn Indicator -->
+                    <div id="pawn-${index}" class="hidden absolute -top-2 -right-2 bg-gradient-to-r from-emerald-400 to-cyan-400 text-gray-950 w-6 h-6 rounded-full flex items-center justify-center font-black text-[10px] shadow-lg border-2 border-white animate-bounce">
+                        <i class="fa-solid fa-microscope"></i>
+                    </div>
+                `;
+                dom.boardGrid.appendChild(cellEl);
+            });
+            updatePawnPosition();
+        }
+
+        // Update Pawn visual location
+        function updatePawnPosition() {
+            boardCells.forEach((_, idx) => {
+                const pawn = document.getElementById(`pawn-${idx}`);
+                const cell = document.getElementById(`cell-${idx}`);
+                if (idx === gameState.position) {
+                    pawn.classList.remove('hidden');
+                    cell.classList.add('ring-2', 'ring-cyan-400', 'glow-cyan');
+                } else {
+                    pawn.classList.add('hidden');
+                    cell.classList.remove('ring-2', 'ring-cyan-400', 'glow-cyan');
+                }
+            });
+            dom.posText.textContent = `Позиція: ${boardCells[gameState.position].title} (${gameState.position}/19)`;
+        }
+
+        // UI Refresh
+        function updateUI() {
+            dom.atp.textContent = gameState.atp;
+            dom.glucose.textContent = gameState.glucose;
+            dom.amino.textContent = gameState.aminoAcids;
+            dom.proteins.textContent = gameState.proteins;
+            dom.turns.textContent = `Хід ${gameState.turns}`;
+
+            if (gameState.oxygen) {
+                dom.o2.textContent = "В нормі (100%)";
+                dom.o2.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-950 text-blue-300 border border-blue-800";
+            } else {
+                dom.o2.textContent = "Гіпоксія (Без кисню)";
+                dom.o2.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950 text-rose-300 border border-rose-800 animate-pulse";
+            }
+
+            checkVictory();
+        }
+
+        // Add to Game Log
+        function logEvent(msg, type = "info") {
+            const entry = document.createElement('div');
+            const time = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            
+            let color = "text-gray-300";
+            if (type === "success") color = "text-emerald-400 font-semibold";
+            if (type === "warning") color = "text-amber-400";
+            if (type === "danger") color = "text-rose-400 font-semibold";
+            if (type === "purple") color = "text-purple-400 font-semibold";
+
+            entry.className = `${color} border-l-2 border-gray-700 pl-2 py-0.5 text-[11px]`;
+            entry.innerHTML = `<span class="text-gray-500 text-[9px] mr-1.5">[${time}]</span> ${msg}`;
+            
+            dom.gameLog.appendChild(entry);
+            dom.gameLog.scrollTop = dom.gameLog.scrollHeight;
+        }
+
+        // -------------------------------------------------------------
+        // GAME ACTIONS
+        // -------------------------------------------------------------
+
+        // Dice Roll logic
+        function rollDice() {
+            if (gameState.isLocked) return;
+            gameState.isLocked = true;
+            sfx.roll();
+
+            // Dice spin visual
+            dom.diceIcon.classList.add('dice-spin');
+            
+            setTimeout(() => {
+                dom.diceIcon.classList.remove('dice-spin');
+                const steps = Math.floor(Math.random() * 6) + 1;
+                logEvent(`🎲 Кубик показав значення: <strong>${steps}</strong>`, "warning");
+
+                // Advance player position
+                gameState.position = (gameState.position + steps) % boardCells.length;
+                gameState.turns++;
+                updatePawnPosition();
+                updateUI();
+
+                // Trigger cell event after short delay
+                setTimeout(() => {
+                    handleCellLanding(boardCells[gameState.position]);
+                }, 400);
+
+            }, 600);
+        }
+
+        // Cell Landing Handler
+        function handleCellLanding(cell) {
+            // Pick a matching question or random card
+            let availableDeck = questionsDeck.filter(q => q.category === cell.category);
+            if (availableDeck.length === 0) availableDeck = questionsDeck;
+
+            const card = availableDeck[Math.floor(Math.random() * availableDeck.length)];
+            showCardModal(card);
+        }
+
+        // Display Modal with Question or Event
+        function showCardModal(card) {
+            dom.modalCard.classList.remove('hidden');
+            dom.modalExplanation.classList.add('hidden');
+
+            // Set Category Badge Text
+            const catMap = {
+                carbs: { text: "Вуглеводи", color: "bg-emerald-950 text-emerald-400 border-emerald-800" },
+                proteins: { text: "Білки та Амінокислоти", color: "bg-cyan-950 text-cyan-400 border-cyan-800" },
+                enzymes: { text: "Ферменти та Каталіз", color: "bg-purple-950 text-purple-400 border-purple-800" },
+                energy: { text: "Енергетичний Обмін", color: "bg-amber-950 text-amber-400 border-amber-800" },
+                event: { text: "Випадкова Подія", color: "bg-rose-950 text-rose-400 border-rose-800" }
+            };
+
+            const catInfo = catMap[card.category] || catMap.carbs;
+            dom.modalCategory.textContent = `Категорія: ${catInfo.text}`;
+            dom.modalCategory.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${catInfo.color}`;
+
+            dom.modalTitle.textContent = card.title;
+
+            if (card.isEvent) {
+                // Event Card Layout
+                dom.modalType.textContent = "ПОДІЯ КЛІТИНИ";
+                dom.modalDesc.classList.remove('hidden');
+                dom.modalDesc.textContent = card.description;
+                dom.modalOptions.innerHTML = '';
+                
+                dom.btnModalAction.textContent = "Прийняти ефект";
+                dom.btnModalAction.onclick = () => {
+                    card.effect(gameState);
+                    logEvent(card.logMessage, "danger");
+                    closeCardModal();
+                };
+            } else {
+                // Question Card Layout
+                dom.modalType.textContent = `Тестове Запитання`;
+                dom.modalDesc.classList.add('hidden');
+                dom.modalOptions.innerHTML = '';
+
+                let selectedAnswer = null;
+
+                card.options.forEach((opt, idx) => {
+                    const optBtn = document.createElement('button');
+                    optBtn.className = `w-full text-left p-3 rounded-xl border border-gray-800 bg-gray-900 hover:bg-gray-800 transition text-xs font-medium text-gray-200 flex items-center justify-between group`;
+                    optBtn.innerHTML = `
+                        <span>${opt.text}</span>
+                        <div class="w-4 h-4 rounded-full border border-gray-600 flex items-center justify-center group-hover:border-emerald-400">
+                            <div class="w-2 h-2 rounded-full bg-emerald-400 hidden opt-radio"></div>
+                        </div>
+                    `;
+
+                    optBtn.onclick = () => {
+                        // Highlight selected
+                        document.querySelectorAll('#modal-options button').forEach(b => {
+                            b.classList.remove('border-emerald-500', 'bg-emerald-950/30');
+                            b.querySelector('.opt-radio').classList.add('hidden');
+                        });
+                        optBtn.classList.add('border-emerald-500', 'bg-emerald-950/30');
+                        optBtn.querySelector('.opt-radio').classList.remove('hidden');
+                        selectedAnswer = opt;
+                    };
+
+                    dom.modalOptions.appendChild(optBtn);
+                });
+
+                dom.btnModalAction.textContent = "Відповісти";
+                dom.btnModalAction.onclick = () => {
+                    if (!selectedAnswer) return;
+
+                    gameState.totalAnswered++;
+                    const isCorrect = selectedAnswer.correct;
+
+                    dom.modalExplanation.classList.remove('hidden');
+                    if (isCorrect) {
+                        sfx.success();
+                        gameState.correctAnswers++;
+                        dom.modalExplanation.className = "p-3.5 rounded-xl text-xs mb-5 border border-emerald-800 bg-emerald-950/60 text-emerald-300";
+                        dom.modalExplanation.innerHTML = `<strong>Правильно!</strong> ${card.explanation}`;
+                        
+                        // Apply Reward
+                        if (card.reward.atp) gameState.atp += card.reward.atp;
+                        if (card.reward.glucose) gameState.glucose += card.reward.glucose;
+                        if (card.reward.aminoAcids) gameState.aminoAcids += card.reward.aminoAcids;
+
+                        logEvent(`✅ Правильна відповідь! Отримано ресурси.`, "success");
+                    } else {
+                        sfx.fail();
+                        dom.modalExplanation.className = "p-3.5 rounded-xl text-xs mb-5 border border-rose-800 bg-rose-950/60 text-rose-300";
+                        dom.modalExplanation.innerHTML = `<strong>Невірно.</strong> ${card.explanation}`;
+                        
+                        // Apply Penalty
+                        if (card.penalty.atp) gameState.atp = Math.max(0, gameState.atp + card.penalty.atp);
+                        if (card.penalty.glucose) gameState.glucose = Math.max(0, gameState.glucose + card.penalty.glucose);
+                        if (card.penalty.aminoAcids) gameState.aminoAcids = Math.max(0, gameState.aminoAcids + card.penalty.aminoAcids);
+                        if (card.penalty.proteins) gameState.proteins = Math.max(0, gameState.proteins + card.penalty.proteins);
+
+                        logEvent(`❌ Неправильна відповідь. Втрачено ресурси.`, "danger");
+                    }
+
+                    dom.btnModalAction.textContent = "Продовжити";
+                    dom.btnModalAction.onclick = closeCardModal;
+                };
+            }
+        }
+
+        function closeCardModal() {
+            dom.modalCard.classList.add('hidden');
+            gameState.isLocked = false;
+            updateUI();
+        }
+
+        // Manual Reaction 1: Protein Synthesis (Anabolism)
+        function synthesizeProtein() {
+            if (gameState.isLocked) return;
+            if (gameState.aminoAcids >= 4 && gameState.atp >= 5) {
+                gameState.aminoAcids -= 4;
+                gameState.atp -= 5;
+                gameState.proteins += 1;
+                sfx.success();
+                logEvent(`🧬 <strong>Анаболізм успішний!</strong> Синтезовано 1 молекулу білка (-4 Амінокислоти, -5 АТФ).`, "purple");
+                updateUI();
+            } else {
+                sfx.fail();
+                logEvent(`⚠️ Недостатньо ресурсів для біосинтезу білка! (Потрібно: 4 Амінокислоти + 5 АТФ)`, "warning");
+            }
+        }
+
+        // Manual Reaction 2: Oxygen Cellular Respiration (Catabolism)
+        function performGlycolysis() {
+            if (gameState.isLocked) return;
+            if (gameState.glucose >= 1) {
+                gameState.glucose -= 1;
+                
+                if (gameState.oxygen) {
+                    gameState.atp += 12; // Complete oxidation bonus
+                    sfx.success();
+                    logEvent(`🔥 <strong>Кисневе розщеплення:</strong> Глюкоза окислена в мітохондріях! (+12 АТФ).`, "success");
+                } else {
+                    gameState.atp += 2; // Hypoxia/Anaerobic glycolysis
+                    sfx.fail();
+                    logEvent(`⚠️ <strong>Безкисневий гліколіз (Гіпоксія):</strong> Отримано лише +2 АТФ через брак кисню!`, "warning");
+                }
+                updateUI();
+            } else {
+                sfx.fail();
+                logEvent(`⚠️ Недостатньо Глюкози для катаболізму!`, "warning");
+            }
+        }
+
+        // Check Victory Conditions
+        function checkVictory() {
+            if (gameState.atp >= 50 && gameState.proteins >= 3) {
+                sfx.win();
+                confetti({
+                    particleCount: 120,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+
+                document.getElementById('victory-turns').textContent = gameState.turns;
+                document.getElementById('victory-atp').textContent = gameState.atp;
+                document.getElementById('victory-proteins').textContent = gameState.proteins;
+                
+                const accuracy = gameState.totalAnswered > 0 
+                    ? Math.round((gameState.correctAnswers / gameState.totalAnswered) * 100) 
+                    : 100;
+                document.getElementById('victory-accuracy').textContent = `${accuracy}%`;
+
+                dom.modalVictory.classList.remove('hidden');
+            }
+        }
+
+        // Reset Game
+        function restartGame() {
+            gameState.atp = 15;
+            gameState.glucose = 3;
+            gameState.aminoAcids = 2;
+            gameState.proteins = 0;
+            gameState.oxygen = true;
+            gameState.position = 0;
+            gameState.turns = 1;
+            gameState.correctAnswers = 0;
+            gameState.totalAnswered = 0;
+            gameState.isLocked = false;
+
+            dom.modalVictory.classList.add('hidden');
+            dom.gameLog.innerHTML = `<div class="text-gray-500 italic">Гра перезапущена. Почніть процес метаболізму!</div>`;
+            updatePawnPosition();
+            updateUI();
+        }
+
+        // -------------------------------------------------------------
+        // EVENT LISTENERS
+        // -------------------------------------------------------------
+        dom.btnRoll.addEventListener('click', rollDice);
+        dom.btnSynthProtein.addEventListener('click', synthesizeProtein);
+        dom.btnGlycolysis.addEventListener('click', performGlycolysis);
+        
+        dom.btnRules.addEventListener('click', () => dom.modalRules.classList.remove('hidden'));
+        dom.btnCloseRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+        dom.btnCloseRulesBottom.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+        
+        dom.btnRestart.addEventListener('click', restartGame);
+        dom.btnVictoryRestart.addEventListener('click', restartGame);
+
+        // Sound Toggle
+        dom.btnSound.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            if (sfx.enabled) {
+                dom.soundIcon.className = "fa-solid fa-volume-high text-xs text-emerald-400";
+            } else {
+                dom.soundIcon.className = "fa-solid fa-volume-xmark text-xs text-gray-500";
+            }
+        });
+
+        // Initialize Board on Page Load
+        window.onload = function() {
+            initBoard();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
